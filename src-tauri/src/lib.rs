@@ -12,9 +12,7 @@ use objc2_core_audio::AudioDeviceID;
 use tauri::Emitter;
 use tauri::Manager;
 
-use crate::audio_helper::{
-  create_device, AudioDevice, AudioDeviceType, CurrentDeviceListener, MuteListener,
-};
+use crate::audio_helper::{create_device, AudioDevice, CurrentDeviceListener, MuteListener};
 
 #[tauri::command]
 fn get_device_list() -> Vec<AudioDevice> {
@@ -42,7 +40,7 @@ fn get_current_device(input: bool) -> Option<AudioDevice> {
 
 struct ListenerState {
   current_device_listener: Mutex<Option<Box<CurrentDeviceListener>>>,
-  mute_listeners: Mutex<Vec<Box<MuteListener>>>,
+  mute_listener: Mutex<Option<Box<MuteListener>>>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -50,7 +48,7 @@ pub fn run() {
   tauri::Builder::default()
     .manage(ListenerState {
       current_device_listener: Mutex::new(None),
-      mute_listeners: Mutex::new(Vec::new()),
+      mute_listener: Mutex::new(None),
     })
     .setup(|app| {
       let handle = app.handle().clone();
@@ -67,29 +65,16 @@ pub fn run() {
         .unwrap()
         .replace(listener);
 
-      // Create mute listeners for all input devices
-      let input_devices = audio_helper::get_device_list()
-        .into_iter()
-        .filter(|d| d.device_type == AudioDeviceType::Input)
-        .collect::<Vec<_>>();
-      let mut mute_listeners = Vec::new();
-      for device in input_devices {
-        let mut mute_listener = Box::new(MuteListener::new(device.id, mute_sender.clone()));
+      if let Some(current_device) = audio_helper::get_current_device(true) {
+        let mut mute_listener = Box::new(MuteListener::new(current_device.id, mute_sender.clone()));
         mute_listener.register()?;
-        mute_listeners.push(mute_listener);
+        handle
+          .state::<ListenerState>()
+          .mute_listener
+          .lock()
+          .unwrap()
+          .replace(mute_listener);
       }
-      handle
-        .state::<ListenerState>()
-        .mute_listeners
-        .lock()
-        .unwrap()
-        .clear();
-      handle
-        .state::<ListenerState>()
-        .mute_listeners
-        .lock()
-        .unwrap()
-        .extend(mute_listeners);
 
       thread::spawn(move || {
         // Use `select!`‑style loop if you have multiple receivers.
@@ -111,6 +96,18 @@ pub fn run() {
                 "Received input device change event for device ID: {:?}",
                 new_device_id
               );
+
+              let state = handle.state::<ListenerState>();
+              let mut mute_listener_state = state.mute_listener.lock().unwrap();
+              if let Some(existing_listener) = mute_listener_state.as_mut() {
+                let _ = existing_listener.unregister();
+              }
+
+              let mut new_mute_listener =
+                Box::new(MuteListener::new(new_device_id, mute_sender.clone()));
+              if new_mute_listener.register().is_ok() {
+                *mute_listener_state = Some(new_mute_listener);
+              }
 
               handle
                 .emit("input-device-changed", create_device(new_device_id))
