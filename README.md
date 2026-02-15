@@ -5,8 +5,6 @@
 
 # Todo
 
-- Instead of polling, use `AudioObjectAddPropertyListener` to check if input/output device changed and if device is muted
-- Add [global hotkeys](https://v2.tauri.app/plugin/global-shortcut/)
 - Adjust [app icon](https://tauri.app/develop/icons/)
 - Remove window
 - Remove unused stuff
@@ -17,7 +15,9 @@
 
 - Settings UI to adjust supported devices
 - Adjust menubar icons to be bigger and have a red/yellow warning sign if muted
-- Show current input/output devices in menu
+- If possible: Getting battery status of headset
+- If possible: Show in a slider how much voice is detected inside the menubar icon
+- If Possible: Show connection type (bluetooth or lightning)
 
 ## Getting battery status of headset
 
