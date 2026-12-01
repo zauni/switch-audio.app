@@ -8,22 +8,38 @@ import KeyboardShortcuts
   static let switchShortcut = KeyboardShortcuts.Shortcut(.n, modifiers: [.command, .shift])
   static let muteShortcut = KeyboardShortcuts.Shortcut(.m, modifiers: [.command, .shift])
 
+  /// While `true`, presses are ignored. Set while the Status Item menu is open: its items carry the
+  /// same key equivalents, and KeyboardShortcuts also sees the keys then, so each press would fire
+  /// twice (and Mute would cancel itself out).
+  ///
+  /// A press counts only if its key-down arrived while not paused. The menu item fires on key-down
+  /// and closes the menu, which unpauses us before the key-up arrives; that key-up must not fire.
+  var isPaused = false
+
   /// The listening tasks run for the app's lifetime; the hotkeys stay registered while they run.
-  private let tasks: [Task<Void, Never>]
+  private var tasks: [Task<Void, Never>] = []
 
   init(switcher: AudioSwitcher) {
     tasks = [
-      Self.listen(to: Self.switchShortcut) { switcher.switchPair() },
-      Self.listen(to: Self.muteShortcut) { switcher.toggleMute() },
+      listen(to: Self.switchShortcut) { switcher.switchPair() },
+      listen(to: Self.muteShortcut) { switcher.toggleMute() },
     ]
   }
 
-  private static func listen(
+  private func listen(
     to shortcut: KeyboardShortcuts.Shortcut, action: @escaping @MainActor () -> Void
   ) -> Task<Void, Never> {
-    Task {
-      for await event in KeyboardShortcuts.events(for: shortcut) where event == .keyUp {
-        action()
+    Task { [weak self] in
+      var pressStartedUnpaused = false
+      for await event in KeyboardShortcuts.events(for: shortcut) {
+        guard let self else { return }
+        switch event {
+        case .keyDown:
+          pressStartedUnpaused = !self.isPaused
+        case .keyUp:
+          if pressStartedUnpaused && !self.isPaused { action() }
+          pressStartedUnpaused = false
+        }
       }
     }
   }

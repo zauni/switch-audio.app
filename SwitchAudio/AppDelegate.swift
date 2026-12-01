@@ -15,8 +15,12 @@ import AppKit
     switcher.onStateChange = { [weak statusMenu] in statusMenu?.render($0) }
     statusMenu.render(switcher.state)
 
+    // The menu items handle ⇧⌘N / ⇧⌘M themselves while the menu is open.
+    let hotkeys = Hotkeys(switcher: switcher)
+    statusMenu.onMenuOpenChange = { [weak hotkeys] isOpen in hotkeys?.isPaused = isOpen }
+
     self.switcher = switcher
     self.statusMenu = statusMenu
-    self.hotkeys = Hotkeys(switcher: switcher)
+    self.hotkeys = hotkeys
   }
 }

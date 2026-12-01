@@ -25,9 +25,13 @@ import AppKit
     let menu = NSMenu()
     menu.autoenablesItems = false
     menu.items = [switchItem, muteItem, .separator(), infoItem, quitItem]
+    menu.delegate = self
     statusItem.menu = menu
     statusItem.button?.toolTip = "Switch Audio"
   }
+
+  /// Called with `true` when the menu opens and `false` when it closes.
+  var onMenuOpenChange: ((Bool) -> Void)?
 
   func render(_ state: AudioState) {
     let muted = state.muted == true
@@ -57,4 +61,9 @@ import AppKit
     image.isTemplate = true
     return image
   }
+}
+
+extension StatusMenu: NSMenuDelegate {
+  func menuWillOpen(_ menu: NSMenu) { onMenuOpenChange?(true) }
+  func menuDidClose(_ menu: NSMenu) { onMenuOpenChange?(false) }
 }
