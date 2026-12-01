@@ -2,7 +2,7 @@ import CoreAudio
 
 @testable import SwitchAudio
 
-/// In-memory `AudioHardware`. Mute state is only tracked for devices listed in `mutable`.
+/// In-memory `AudioHardware`. Mute state is only tracked for devices listed in `mutes`.
 @MainActor final class FakeAudioHardware: AudioHardware {
   struct Failure: Error {}
 

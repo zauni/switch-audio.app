@@ -36,11 +36,11 @@ import os
     guard AudioObjectGetPropertyDataSize(Self.system, &addr, 0, nil, &size) == noErr else { return [] }
     var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
     guard AudioObjectGetPropertyData(Self.system, &addr, 0, nil, &size, &ids) == noErr else { return [] }
-    return ids.compactMap(device)
+    return ids.compactMap { device($0) }
   }
 
   func defaultInput() -> AudioDevice? {
-    currentDefaultInputID().flatMap(device)
+    currentDefaultInputID().flatMap { device($0) }
   }
 
   func setDefault(_ id: AudioDeviceID, for direction: Direction) throws {

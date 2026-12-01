@@ -5,8 +5,8 @@ import AppKit
   private let switcher: AudioSwitcher
   private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let switchItem = NSMenuItem(
-    title: "Audio-Gerät wechseln", action: #selector(switchPair), keyEquivalent: "n")
-  private let muteItem = NSMenuItem(title: "", action: #selector(toggleMute), keyEquivalent: "m")
+    title: "Audio-Gerät wechseln", action: #selector(StatusMenu.switchPair), keyEquivalent: "n")
+  private let muteItem = NSMenuItem(title: "", action: #selector(StatusMenu.toggleMute), keyEquivalent: "m")
   private let infoItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
   init(switcher: AudioSwitcher) {

@@ -37,10 +37,9 @@ struct AudioState: Equatable {
 
   /// Makes the other Device Pair the default for input and output.
   func switchPair() {
-    let currentIsHeadset = hardware.defaultInput().map { Self.kind(of: $0) } == .headset
-    let belongsToTarget: (AudioDevice) -> Bool =
-      currentIsHeadset ? { $0.isBuiltIn } : { $0.name == Self.headsetName }
-    let devices = hardware.devices().filter(belongsToTarget)
+    let currentKind = hardware.defaultInput().map { Self.kind(of: $0) }
+    let targetKind: InputKind = currentKind == .headset ? .builtIn : .headset
+    let devices = hardware.devices().filter { Self.kind(of: $0) == targetKind }
     guard let input = devices.first(where: \.hasInput),
       let output = devices.first(where: \.hasOutput)
     else {
@@ -57,7 +56,8 @@ struct AudioState: Equatable {
 
   /// Toggles the mute of the Current Input device itself.
   func toggleMute() {
-    guard let input = hardware.defaultInput(), let muted = state.muted else {
+    // Read device and mute together, so a not-yet-delivered input change can't mix them up.
+    guard let input = hardware.defaultInput(), let muted = hardware.isMuted(input.id) else {
       beep()
       return
     }
