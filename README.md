@@ -3,11 +3,18 @@
 > macOS app to quickly switch between headset and built-in input/output audio devices and also quickly mute them.
 > With corresponding menubar icons to see which device is currently used
 
+# Build
+
+Requires macOS 15+ and Xcode 26+.
+
+```sh
+xcodebuild -scheme SwitchAudio -destination 'platform=macOS' build
+xcodebuild -scheme SwitchAudio -destination 'platform=macOS' test
+```
+
 # Todo
 
-- Adjust [app icon](https://tauri.app/develop/icons/)
-- Remove window
-- Remove unused stuff
+- Adjust app icon
 - Support bluetooth device `Pro X 2`
 - Multi-Language support
 
