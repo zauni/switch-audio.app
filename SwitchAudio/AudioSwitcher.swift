@@ -8,28 +8,41 @@ struct AudioState: Equatable {
   let inputName: String?  // nil if there is no default input
   let kind: InputKind
   let muted: Bool?  // nil = no mute control
+  let batteryLevel: Int?  // the Headset's, in percent; nil = unknown
 }
 
-/// The testable core: decides what Switch and Mute do, and holds the current state.
+/// The testable core: decides what Switch and Mute do, and holds the current state
+/// (Current Input, its mute, and the Headset's Battery Level).
 @MainActor final class AudioSwitcher {
   static let headsetName = "PRO X 2 LIGHTSPEED"
 
   private let hardware: AudioHardware
+  private let battery: HeadsetBattery
   private let beep: () -> Void
   private(set) var state: AudioState
   /// Called after `state` changed. Actions don't set the state directly; the hardware's
   /// change signal (the CoreAudio listener round-trip) does.
   var onStateChange: ((AudioState) -> Void)?
 
-  init(hardware: AudioHardware, beep: @escaping () -> Void = { NSSound.beep() }) {
+  init(
+    hardware: AudioHardware, battery: HeadsetBattery, beep: @escaping () -> Void = { NSSound.beep() }
+  ) {
     self.hardware = hardware
+    self.battery = battery
     self.beep = beep
-    self.state = Self.readState(from: hardware)
+    self.state = Self.readState(from: hardware, battery: battery)
     hardware.onChange { [weak self] in self?.refresh() }
+    battery.onChange { [weak self] in self?.refresh() }
+  }
+
+  /// Asks the Headset for a fresh Battery Level (called when the menu opens). The new level
+  /// arrives later through the battery's change signal.
+  func refreshBattery() {
+    battery.refresh()
   }
 
   private func refresh() {
-    let newState = Self.readState(from: hardware)
+    let newState = Self.readState(from: hardware, battery: battery)
     guard newState != state else { return }
     state = newState
     onStateChange?(newState)
@@ -73,11 +86,13 @@ struct AudioState: Equatable {
     beep()
   }
 
-  private static func readState(from hardware: AudioHardware) -> AudioState {
+  private static func readState(from hardware: AudioHardware, battery: HeadsetBattery) -> AudioState {
     guard let input = hardware.defaultInput() else {
-      return AudioState(inputName: nil, kind: .other, muted: nil)
+      return AudioState(inputName: nil, kind: .other, muted: nil, batteryLevel: battery.level)
     }
-    return AudioState(inputName: input.name, kind: kind(of: input), muted: hardware.isMuted(input.id))
+    return AudioState(
+      inputName: input.name, kind: kind(of: input), muted: hardware.isMuted(input.id),
+      batteryLevel: battery.level)
   }
 
   private static func kind(of device: AudioDevice) -> InputKind {

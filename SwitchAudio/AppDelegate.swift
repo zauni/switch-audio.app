@@ -10,7 +10,7 @@ import AppKit
     // The unit tests use this app as their host. Don't touch CoreAudio or grab hotkeys then.
     guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
 
-    let switcher = AudioSwitcher(hardware: CoreAudioHardware())
+    let switcher = AudioSwitcher(hardware: CoreAudioHardware(), battery: LightspeedBattery())
     let statusMenu = StatusMenu(switcher: switcher)
     switcher.onStateChange = { [weak statusMenu] in statusMenu?.render($0) }
     statusMenu.render(switcher.state)

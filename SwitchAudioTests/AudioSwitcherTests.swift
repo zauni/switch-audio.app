@@ -8,7 +8,7 @@ import Testing
 
   @Test func switchFromHeadsetGoesToBuiltInPair() {
     let hardware = FakeAudioHardware(devices: allDevices, input: AudioDevice.headset.id)
-    let switcher = AudioSwitcher(hardware: hardware, beep: beeps.beep)
+    let switcher = AudioSwitcher(hardware: hardware, battery: FakeHeadsetBattery(), beep: beeps.beep)
 
     switcher.switchPair()
 
@@ -19,7 +19,7 @@ import Testing
 
   @Test func switchFromBuiltInGoesToHeadsetPair() {
     let hardware = FakeAudioHardware(devices: allDevices, input: AudioDevice.builtInMic.id)
-    let switcher = AudioSwitcher(hardware: hardware, beep: beeps.beep)
+    let switcher = AudioSwitcher(hardware: hardware, battery: FakeHeadsetBattery(), beep: beeps.beep)
 
     switcher.switchPair()
 
@@ -30,7 +30,7 @@ import Testing
 
   @Test func switchFromOtherGoesToHeadsetPair() {
     let hardware = FakeAudioHardware(devices: allDevices, input: AudioDevice.airPods.id)
-    let switcher = AudioSwitcher(hardware: hardware, beep: beeps.beep)
+    let switcher = AudioSwitcher(hardware: hardware, battery: FakeHeadsetBattery(), beep: beeps.beep)
 
     switcher.switchPair()
 
@@ -43,7 +43,7 @@ import Testing
     let hardware = FakeAudioHardware(
       devices: [.builtInMic, .builtInSpeakers], input: AudioDevice.builtInMic.id,
       output: AudioDevice.builtInSpeakers.id)
-    let switcher = AudioSwitcher(hardware: hardware, beep: beeps.beep)
+    let switcher = AudioSwitcher(hardware: hardware, battery: FakeHeadsetBattery(), beep: beeps.beep)
 
     switcher.switchPair()
 
@@ -56,7 +56,7 @@ import Testing
     let hardware = FakeAudioHardware(
       devices: allDevices, input: AudioDevice.headset.id,
       mutes: [AudioDevice.headset.id: false, AudioDevice.builtInMic.id: false])
-    let switcher = AudioSwitcher(hardware: hardware, beep: beeps.beep)
+    let switcher = AudioSwitcher(hardware: hardware, battery: FakeHeadsetBattery(), beep: beeps.beep)
 
     switcher.toggleMute()
 
@@ -68,7 +68,7 @@ import Testing
   @Test func toggleMuteWithoutMuteControlChangesNothingAndBeeps() {
     let hardware = FakeAudioHardware(
       devices: allDevices, input: AudioDevice.airPods.id, mutes: [AudioDevice.headset.id: false])
-    let switcher = AudioSwitcher(hardware: hardware, beep: beeps.beep)
+    let switcher = AudioSwitcher(hardware: hardware, battery: FakeHeadsetBattery(), beep: beeps.beep)
 
     switcher.toggleMute()
 
@@ -80,16 +80,57 @@ import Testing
   @Test func externalChangeIsReportedToOnStateChange() {
     let hardware = FakeAudioHardware(
       devices: allDevices, input: AudioDevice.headset.id, mutes: [AudioDevice.builtInMic.id: true])
-    let switcher = AudioSwitcher(hardware: hardware, beep: beeps.beep)
+    let switcher = AudioSwitcher(hardware: hardware, battery: FakeHeadsetBattery(), beep: beeps.beep)
     var received: [AudioState] = []
     switcher.onStateChange = { received.append($0) }
 
     hardware.defaultInputID = AudioDevice.builtInMic.id
     hardware.fireChange()
 
-    let expected = AudioState(inputName: "MacBook Pro-Mikrofon", kind: .builtIn, muted: true)
+    let expected = AudioState(
+      inputName: "MacBook Pro-Mikrofon", kind: .builtIn, muted: true, batteryLevel: nil)
     #expect(received == [expected])
     #expect(switcher.state == expected)
+  }
+
+  // MARK: Battery Level
+
+  @Test func batteryLevelShowsUpInState() {
+    let hardware = FakeAudioHardware(devices: allDevices, input: AudioDevice.builtInMic.id)
+    let switcher = AudioSwitcher(hardware: hardware, battery: FakeHeadsetBattery(level: 57), beep: beeps.beep)
+
+    #expect(switcher.state.batteryLevel == 57)
+  }
+
+  @Test func unknownBatteryLevelIsNil() {
+    let hardware = FakeAudioHardware(devices: allDevices, input: AudioDevice.headset.id)
+    let switcher = AudioSwitcher(hardware: hardware, battery: FakeHeadsetBattery(level: nil), beep: beeps.beep)
+
+    #expect(switcher.state.batteryLevel == nil)
+  }
+
+  @Test func batteryChangeIsReportedToOnStateChange() {
+    let hardware = FakeAudioHardware(devices: allDevices, input: AudioDevice.headset.id)
+    let battery = FakeHeadsetBattery(level: 57)
+    let switcher = AudioSwitcher(hardware: hardware, battery: battery, beep: beeps.beep)
+    var received: [AudioState] = []
+    switcher.onStateChange = { received.append($0) }
+
+    battery.level = 56
+    battery.fireChange()
+
+    #expect(received.map(\.batteryLevel) == [56])
+    #expect(switcher.state.batteryLevel == 56)
+  }
+
+  @Test func refreshBatteryAsksTheBattery() {
+    let hardware = FakeAudioHardware(devices: allDevices, input: AudioDevice.headset.id)
+    let battery = FakeHeadsetBattery()
+    let switcher = AudioSwitcher(hardware: hardware, battery: battery, beep: beeps.beep)
+
+    switcher.refreshBattery()
+
+    #expect(battery.refreshCount == 1)
   }
 }
 

@@ -8,6 +8,9 @@ import AppKit
     title: "Audio-Gerät wechseln", action: #selector(StatusMenu.switchPair), keyEquivalent: "n")
   private let muteItem = NSMenuItem(title: "", action: #selector(StatusMenu.toggleMute), keyEquivalent: "m")
   private let infoItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+  // Provisional: how the Battery Level is shown is still open (wayfinder ticket
+  // "Status Item presentation"). Until then, a disabled line that is hidden while unknown.
+  private let batteryItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
   init(switcher: AudioSwitcher) {
     self.switcher = switcher
@@ -19,12 +22,13 @@ import AppKit
     muteItem.keyEquivalentModifierMask = [.command, .shift]
     muteItem.target = self
     infoItem.isEnabled = false
+    batteryItem.isEnabled = false
     let quitItem = NSMenuItem(
       title: "Beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
     let menu = NSMenu()
     menu.autoenablesItems = false
-    menu.items = [switchItem, muteItem, .separator(), infoItem, quitItem]
+    menu.items = [switchItem, muteItem, .separator(), infoItem, batteryItem, quitItem]
     menu.delegate = self
     statusItem.menu = menu
     statusItem.button?.toolTip = "Switch Audio"
@@ -40,6 +44,8 @@ import AppKit
     muteItem.image = Self.icon(muted ? "mic" : "mic-muted")
     muteItem.isEnabled = state.muted != nil
     infoItem.title = "Aktuelles Gerät: \(state.inputName ?? "")"
+    batteryItem.title = state.batteryLevel.map { "Headset-Akku: \($0) %" } ?? ""
+    batteryItem.isHidden = state.batteryLevel == nil
   }
 
   @objc private func switchPair() { switcher.switchPair() }
@@ -64,6 +70,9 @@ import AppKit
 }
 
 extension StatusMenu: NSMenuDelegate {
-  func menuWillOpen(_ menu: NSMenu) { onMenuOpenChange?(true) }
+  func menuWillOpen(_ menu: NSMenu) {
+    onMenuOpenChange?(true)
+    switcher.refreshBattery()
+  }
   func menuDidClose(_ menu: NSMenu) { onMenuOpenChange?(false) }
 }
